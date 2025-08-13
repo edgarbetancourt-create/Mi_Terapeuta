@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Psicología | Consulta y Documentos</title>
+  <meta name="description" content="Servicio profesional de psicología clínica y social. Agenda tu consulta presencial u online. Generación automática de documentos: aviso de privacidad, consentimiento informado, contrato de servicios y telepsicología (MX)." />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--brand:#0ea5e9}
+    html,body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+    .glass{backdrop-filter:saturate(180%) blur(8px);background:rgba(255,255,255,0.6)}
+  </style>
+  <!-- jsPDF for PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-YkG7LQ8S5kH5q9N2Jp5q8kP3W0m7s8c8uP0lG4qQkJwA9b9u3t6Z3k7F3QdX7Zx0I0o0qB2s2zCzX3yI2M9y0w==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+    // ================= CONFIGURACIÓN RÁPIDA (edita y guarda) =================
+    const DEFAULT_CONFIG = {
+      profesional: {
+        nombre: "Nombre del Psicólogo/a",
+        cedula: "Cédula Profesional XX",
+        rfc: "RFC-XXXX000000",
+        email: "correo@ejemplo.com",
+        telefono: "+52 55 0000 0000",
+        sitio: "https://tu-dominio.mx",
+        direccion: "Calle, Número, Colonia, Alcaldía, CDMX",
+        horario: "Lunes a Viernes 9:00–19:00, Sábado 9:00–14:00",
+        honorarios: "$700 MXN por sesión individual (50 min)"
+      },
+      politicas: {
+        cancelacion: "Cancelaciones con al menos 24 horas. No show o cancelación tardía: cargo del 50%.",
+        emergencias: "En crisis o riesgo, comunícate al 911 o LOCATEL (55 5658 1111) y acude a la unidad de salud más cercana.",
+        telepsico: "Sesiones por videollamada (plataforma segura) con conexión estable y espacio privado."
+      }
+    };
+
+    const STORAGE_KEY = 'config_ps_site_v1';
+    function loadConfig(){
+      const saved = localStorage.getItem(STORAGE_KEY);
+      try { return saved? JSON.parse(saved): DEFAULT_CONFIG; } catch(e){ return DEFAULT_CONFIG }
+    }
+    function saveConfig(cfg){ localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); }
+
+    // ================== UTILIDADES PDF ==================
+    function createPdf({title, sections, filename}){
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({unit:'mm', format:'a4'});
+      const left = 18, right = 18, top = 18, bottom = 18;
+      const maxWidth = 210 - left - right;
+      let y = top;
+
+      doc.setFont('Times','Bold');
+      doc.setFontSize(16);
+      doc.text(title, 105, y, {align:'center'}); y += 8;
+      doc.setDrawColor(150); doc.line(left, y, 210-right, y); y += 6;
+
+      doc.setFont('Times','Normal');
+      doc.setFontSize(11);
+
+      const addPara = (txt) => {
+        const lines = doc.splitTextToSize(txt, maxWidth);
+        for(const line of lines){
+          if(y > 297 - bottom){ doc.addPage(); y = top; }
+          doc.text(line, left, y); y += 5.3;
+        }
+        y += 1.2;
+      };
+
+      sections.forEach(sec =>{
+        if(y > 297 - bottom - 16){ doc.addPage(); y = top; }
+        if(sec.h){ doc.setFont('Times','Bold'); doc.setFontSize(12); doc.text(sec.h, left, y); y += 6; doc.setFont('Times','Normal'); doc.setFontSize(11); }
+        if(sec.p){ addPara(sec.p); }
+        if(sec.list && sec.list.length){
+          sec.list.forEach((item, i)=>{ addPara(`• ${item}`); });
+        }
+      });
+
+      doc.save(filename);
+    }
+
+    // ============= PLANTILLAS DE DOCUMENTOS (MX) =============
+    function buildDocs(patient, cfg){
+      const hoy = new Date();
+      const fecha = hoy.toLocaleDateString('es-MX', {year:'numeric', month:'long', day:'numeric'});
+      const lugar = cfg?.profesional?.direccion?.includes('CDMX')? 'Ciudad de México': 'Ciudad';
+
+      const titular = `${cfg.profesional.nombre} (Cédula: ${cfg.profesional.cedula})`;
+      const encabezado = `${titular}. Correo: ${cfg.profesional.email}. Tel.: ${cfg.profesional.telefono}. Domicilio: ${cfg.profesional.direccion}.`;
+
+      // Aviso de Privacidad (LFPDPPP)
+      createPdf({
+        title: 'Aviso de Privacidad (Psicología)',
+        filename: `Aviso_de_Privacidad_${patient.nombre}.pdf`,
+        sections: [
+          { p: encabezado },
+          { h: '1) Identidad y domicilio del responsable', p: `${cfg.profesional.nombre} es responsable del tratamiento de sus datos personales.` },
+          { h: '2) Datos personales recabados', p: 'Identificativos (nombre, fecha de nacimiento, CURP, teléfono, correo y domicilio); datos sensibles de salud mental, historia clínica y pruebas psicológicas.'},
+          { h: '3) Finalidades', list: [
+            'Brindar atención y seguimiento psicoterapéutico presencial y/o por telepsicología.',
+            'Integrar expediente clínico conforme a la NOM-004-SSA3-2012.',
+            'Facturación y gestión administrativa.',
+            'Cumplir obligaciones legales y deontológicas (CNEIP/CONAPSI).'
+          ]},
+          { h: '4) Consentimiento', p: `Para el tratamiento de datos sensibles se solicita su consentimiento expreso. Usted puede revocarlo en cualquier momento sin efectos retroactivos.`},
+          { h: '5) Transferencias', p: 'No se realizan transferencias sin su consentimiento, salvo las legalmente exigidas o para salvaguardar su vida e integridad.'},
+          { h: '6) Derechos ARCO', p: 'Puede ejercer Acceso, Rectificación, Cancelación y Oposición escribiendo a ' + cfg.profesional.email + ' y acreditando su identidad.'},
+          { h: '7) Seguridad', p: 'Se aplican medidas administrativas, técnicas y físicas para proteger sus datos (control de acceso, cifrado, almacenamiento seguro).'},
+          { h: '8) Cambios al aviso', p: 'Cualquier cambio se publicará en el sitio ' + cfg.profesional.sitio + ' o se le notificará por correo.'},
+          { p: `Lugar y fecha: ${lugar}, ${fecha}.\n\nFirma del titular: _______________________`},
+          { p: 'Nota: Este formato es una plantilla educativa que debe revisarse por asesoría jurídica para su adaptación final (LFPDPPP y su Reglamento).'}
+        ]
+      });
+
+      // Consentimiento Informado Psicoterapia
+      createPdf({
+        title: 'Consentimiento Informado para Psicoterapia',
+        filename: `Consentimiento_Informado_${patient.nombre}.pdf`,
+        sections: [
+          { p: encabezado },
+          { h: 'Paciente', p: `${patient.nombre} (Fecha de nacimiento: ${patient.nacimiento || 'N/D'}; Tel.: ${patient.telefono || 'N/D'}; Correo: ${patient.email || 'N/D'})`},
+          { h: 'Objeto', p: 'La atención psicológica incluye evaluación, intervención y seguimiento clínico. La duración estimada de cada sesión es de 50 minutos. El número total de sesiones depende de la evolución del caso.'},
+          { h: 'Riesgos y beneficios', p: 'Beneficios potenciales: autoconocimiento, alivio sintomático y mejora funcional. Riesgos: malestar emocional temporal, confrontación de contenidos sensibles. Se cuidará su seguridad y contención.'},
+          { h: 'Confidencialidad y sus límites', list: [
+            'Deber de confidencialidad profesional. ',
+            'Límites legales: riesgo inminente a su vida o la de terceros; mandato de autoridad; maltrato infantil; violencia familiar; delitos perseguibles.',
+            'Supervisión clínica anónima con fines de calidad asistencial.'
+          ]},
+          { h: 'Honorarios y pagos', p: `Honorarios: ${cfg.profesional.honorarios}. ${cfg.politicas.cancelacion}`},
+          { h: 'Protección de datos', p: 'Sus datos se manejarán conforme a la LFPDPPP y la NOM-004-SSA3-2012. Consulte el Aviso de Privacidad.'},
+          { h: 'Consentimiento', p: `Declaro haber leído y entendido la información precedente, y otorgo mi consentimiento para recibir psicoterapia con ${cfg.profesional.nombre}.`},
+          { p: `Lugar y fecha: ${lugar}, ${fecha}.\n\nNombre del paciente: ${patient.nombre}\nFirma: _______________________`},
+          { p: 'Nota: Plantilla educativa, sujeta a validación jurídica.'}
+        ]
+      });
+
+      // Contrato de Prestación de Servicios Psicológicos
+      createPdf({
+        title: 'Contrato de Prestación de Servicios Psicológicos',
+        filename: `Contrato_Servicios_${patient.nombre}.pdf`,
+        sections: [
+          { p: encabezado },
+          { h: 'Partes', p: `“EL PROFESIONAL”: ${cfg.profesional.nombre}. “EL/LA PACIENTE”: ${patient.nombre}.`},
+          { h: 'Cláusula 1. Objeto', p: 'EL PROFESIONAL prestará servicios de evaluación e intervención psicológica, y EL/LA PACIENTE se obliga al pago de honorarios y a proporcionar información veraz.'},
+          { h: 'Cláusula 2. Honorarios y forma de pago', p: `Honorarios por sesión: ${cfg.profesional.honorarios}. El pago se realiza al finalizar cada sesión por transferencia, efectivo o POS.`},
+          { h: 'Cláusula 3. Cancelaciones', p: cfg.politicas.cancelacion },
+          { h: 'Cláusula 4. Confidencialidad y datos personales', p: 'Las partes reconocen el deber de confidencialidad y el tratamiento de datos conforme a la LFPDPPP y NOM-004-SSA3-2012.'},
+          { h: 'Cláusula 5. Vigencia y terminación', p: 'Este contrato tiene vigencia desde su firma y hasta la conclusión del proceso terapéutico. Cualquiera de las partes puede darlo por terminado con aviso previo.'},
+          { h: 'Cláusula 6. Jurisdicción', p: 'Para la interpretación y cumplimiento, las partes se someten a las leyes y tribunales de la Ciudad de México.'},
+          { p: `Lugar y fecha: ${lugar}, ${fecha}.\n\nEL PROFESIONAL: _______________________\nEL/LA PACIENTE: ${patient.nombre}  _______________________`},
+          { p: 'Nota: Plantilla educativa, sujeta a revisión jurídica.'}
+        ]
+      });
+
+      // Consentimiento para Telepsicología
+      createPdf({
+        title: 'Consentimiento Informado para Telepsicología',
+        filename: `Consentimiento_Telepsicologia_${patient.nombre}.pdf`,
+        sections: [
+          { p: encabezado },
+          { h: 'Modalidad', p: 'Atención por videollamada en plataforma segura. Se recomienda conexión estable, audífonos y un espacio privado.'},
+          { h: 'Riesgos específicos', list: [
+            'Interrupciones técnicas o de conectividad.',
+            'Limitaciones para observar señales no verbales.',
+            'Posible brecha de seguridad tecnológica (mitigada con buenas prácticas).'
+          ]},
+          { h: 'Ubicación y emergencia', p: 'Durante cada sesión se confirmará su ubicación y un contacto de emergencia. En crisis, se le orientará para que acuda a servicios de urgencia locales.'},
+          { h: 'Consentimiento', p: `Yo, ${patient.nombre}, acepto la modalidad de telepsicología y entiendo sus características y límites.`},
+          { p: `Lugar y fecha: ${lugar}, ${fecha}.\n\nFirma: _______________________`},
+          { p: 'Nota: Plantilla educativa.'}
+        ]
+      });
+    }
+
+    // ============= MANEJO DEL FORMULARIO =============
+    function handleSubmit(e){
+      e.preventDefault();
+      const form = e.target;
+      const honeypot = form.querySelector('[name="company"]');
+      if(honeypot.value){ return; } // anti-spam
+
+      const patient = {
+        nombre: form.nombre.value.trim(),
+        email: form.email.value.trim(),
+        telefono: form.telefono.value.trim(),
+        nacimiento: form.nacimiento.value,
+        curp: form.curp.value.trim(),
+        domicilio: form.domicilio.value.trim(),
+        modalidad: form.modalidad.value,
+        motivo: form.motivo.value.trim()
+      };
+
+      if(!patient.nombre || !patient.email){
+        alert('Por favor, indica al menos tu nombre y un correo de contacto.');
+        return;
+      }
+
+      const cfg = loadConfig();
+      // Generar documentos para el/la paciente
+      buildDocs(patient, cfg);
+
+      // Crear mailto (opcional)
+      const asunto = encodeURIComponent(`Solicitud de consulta: ${patient.nombre}`);
+      const cuerpo = encodeURIComponent(
+        `Hola ${cfg.profesional.nombre},\n\nMe gustaría agendar una consulta.\n\nNombre: ${patient.nombre}\nCorreo: ${patient.email}\nTeléfono: ${patient.telefono}\nModalidad: ${patient.modalidad}\nMotivo: ${patient.motivo}\n\nGracias.`
+      );
+      const link = `mailto:${cfg.profesional.email}?subject=${asunto}&body=${cuerpo}`;
+      window.open(link, '_blank');
+
+      form.reset();
+      document.getElementById('success').classList.remove('hidden');
+      setTimeout(()=> document.getElementById('success').classList.add('hidden'), 6000);
+    }
+
+    // ============= UI DE CONFIGURACIÓN =============
+    function openConfig(){
+      const cfg = loadConfig();
+      const f = document.getElementById('cfgForm');
+      f.nombre.value = cfg.profesional.nombre;
+      f.cedula.value = cfg.profesional.cedula;
+      f.rfc.value = cfg.profesional.rfc;
+      f.email.value = cfg.profesional.email;
+      f.telefono.value = cfg.profesional.telefono;
+      f.sitio.value = cfg.profesional.sitio;
+      f.direccion.value = cfg.profesional.direccion;
+      f.horario.value = cfg.profesional.horario;
+      f.honorarios.value = cfg.profesional.honorarios;
+      f.cancelacion.value = cfg.politicas.cancelacion;
+      f.emergencias.value = cfg.politicas.emergencias;
+      f.telepsico.value = cfg.politicas.telepsico;
+      document.getElementById('configDialog').showModal();
+    }
+    function saveConfigFromForm(e){
+      e.preventDefault();
+      const f = e.target;
+      const cfg = {
+        profesional: {
+          nombre: f.nombre.value.trim(),
+          cedula: f.cedula.value.trim(),
+          rfc: f.rfc.value.trim(),
+          email: f.email.value.trim(),
+          telefono: f.telefono.value.trim(),
+          sitio: f.sitio.value.trim(),
+          direccion: f.direccion.value.trim(),
+          horario: f.horario.value.trim(),
+          honorarios: f.honorarios.value.trim()
+        },
+        politicas: {
+          cancelacion: f.cancelacion.value.trim(),
+          emergencias: f.emergencias.value.trim(),
+          telepsico: f.telepsico.value.trim()
+        }
+      };
+      saveConfig(cfg);
+      document.getElementById('configDialog').close();
+      renderProfile();
+    }
+
+    function renderProfile(){
+      const cfg = loadConfig();
+      document.getElementById('profName').textContent = cfg.profesional.nombre;
+      document.getElementById('profRole').textContent = `Psicología clínica y social · Cédula ${cfg.profesional.cedula}`;
+      document.getElementById('profContact').innerHTML = `
+        <div class="flex flex-wrap gap-2 text-sm text-slate-700">
+          <span class="px-2 py-1 rounded-full bg-sky-50">${cfg.profesional.email}</span>
+          <span class="px-2 py-1 rounded-full bg-sky-50">${cfg.profesional.telefono}</span>
+          <span class="px-2 py-1 rounded-full bg-sky-50">${cfg.profesional.direccion}</span>
+        </div>`;
+      document.getElementById('honorarios').textContent = cfg.profesional.honorarios;
+      document.getElementById('horario').textContent = cfg.profesional.horario;
+      document.getElementById('politicaCancel').textContent = cfg.politicas.cancelacion;
+      document.getElementById('politicaTele').textContent = cfg.politicas.telepsico;
+      document.getElementById('emergencias').textContent = cfg.politicas.emergencias;
+    }
+
+    document.addEventListener('DOMContentLoaded', ()=>{
+      renderProfile();
+      document.getElementById('contactForm').addEventListener('submit', handleSubmit);
+      document.getElementById('openConfig').addEventListener('click', openConfig);
+      document.getElementById('cfgForm').addEventListener('submit', saveConfigFromForm);
+      document.getElementById('closeCfg').addEventListener('click', ()=> document.getElementById('configDialog').close());
+      document.getElementById('dlDocsDemo').addEventListener('click', ()=>{
+        const cfg = loadConfig();
+        buildDocs({ nombre:'Paciente_Demo', email:'demo@correo.com' }, cfg);
+      });
+    });
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "name": "Consulta Psicológica",
+    "description": "Psicología clínica, social y psicoterapia. Atención presencial y en línea.",
+    "areaServed": "Ciudad de México, México",
+    "url": "https://tu-dominio.mx",
+    "telephone": "+52 55 0000 0000",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Ciudad de México",
+      "addressRegion": "CDMX",
+      "addressCountry": "MX"
+    },
+    "sameAs": []
+  }
+  </script>
+</head>
+<body class="bg-gradient-to-b from-sky-50 to-white text-slate-900">
+  <!-- HERO -->
+  <header class="relative overflow-hidden">
+    <div class="absolute inset-0 bg-gradient-to-r from-sky-100 via-sky-50 to-transparent"></div>
+    <div class="relative z-10 mx-auto max-w-6xl px-6 py-12 md:py-16">
+      <div class="flex items-start justify-between gap-6">
+        <div>
+          <h1 id="profName" class="text-3xl md:text-5xl font-extrabold tracking-tight text-slate-900">Nombre del Psicólogo/a</h1>
+          <p id="profRole" class="mt-3 text-lg md:text-xl text-slate-700">Psicología clínica y social · Cédula XX</p>
+          <div id="profContact" class="mt-4"></div>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a href="#contacto" class="inline-flex items-center rounded-2xl bg-sky-600 px-5 py-3 text-white font-semibold shadow hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-500">Agendar consulta</a>
+            <button id="openConfig" class="inline-flex items-center rounded-2xl border border-sky-300 px-5 py-3 font-semibold text-sky-700 bg-white hover:bg-sky-50">Configurar mis datos</button>
+            <button id="dlDocsDemo" class="inline-flex items-center rounded-2xl border border-slate-300 px-5 py-3 font-semibold text-slate-700 bg-white hover:bg-slate-50">Descargar plantillas</button>
+          </div>
+        </div>
+        <div class="hidden md:block w-64 rounded-3xl glass p-6 shadow-xl border border-white/40">
+          <p class="text-sm text-slate-600">Honorarios</p>
+          <p id="honorarios" class="text-xl font-semibold">$700 MXN por sesión</p>
+          <div class="mt-4">
+            <p class="text-sm text-slate-600">Horario</p>
+            <p id="horario" class="font-medium">Lunes a Viernes 9:00–19:00</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SERVICIOS -->
+  <section class="mx-auto max-w-6xl px-6 py-10">
+    <h2 class="text-2xl md:text-3xl font-bold">Servicios psicológicos</h2>
+    <p class="mt-2 text-slate-700 max-w-3xl">Atención profesional con enfoque ético y basado en evidencia. Presencial en consultorio o en modalidad en línea (telepsicología).</p>
+    <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="rounded-2xl border bg-white p-6 shadow-sm">
+        <h3 class="font-semibold text-lg">Psicoterapia individual</h3>
+        <p class="mt-2 text-sm text-slate-700">Ansiedad, depresión, estrés, duelos, trauma, procesos de vida.</p>
+      </div>
+      <div class="rounded-2xl border bg-white p-6 shadow-sm">
+        <h3 class="font-semibold text-lg">Pareja y familiar</h3>
+        <p class="mt-2 text-sm text-slate-700">Comunicación, conflicto, acuerdos y proyecto de vida.</p>
+      </div>
+      <div class="rounded-2xl border bg-white p-6 shadow-sm">
+        <h3 class="font-semibold text-lg">Adolescentes</h3>
+        <p class="mt-2 text-sm text-slate-700">Acompañamiento en pubertad, escuela, identidad y relaciones.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ÉTICA Y PROTECCIÓN DE DATOS -->
+  <section id="privacidad" class="mx-auto max-w-6xl px-6 py-10">
+    <div class="rounded-3xl bg-white border p-6 shadow-sm">
+      <h2 class="text-2xl md:text-3xl font-bold">Ética, confidencialidad y datos personales</h2>
+      <div class="mt-2 grid md:grid-cols-3 gap-6">
+        <div class="md:col-span-2">
+          <p class="text-slate-700">Se aplican estándares de confidencialidad, consentimiento informado y protección de datos personales conforme a la legislación mexicana (LFPDPPP y NOM-004-SSA3-2012). Los pacientes pueden solicitar acceso, rectificación y cancelación de sus datos, así como oponerse a su tratamiento.</p>
+          <ul class="list-disc pl-5 mt-3 text-slate-700">
+            <li id="politicaCancel">Cancelaciones con al menos 24 horas.</li>
+            <li id="politicaTele">Sesiones en línea con plataforma segura.</li>
+            <li id="emergencias">En emergencia, llama al 911 o acude a urgencias.</li>
+          </ul>
+        </div>
+        <div class="border rounded-2xl p-4 bg-slate-50">
+          <p class="text-sm text-slate-600">Transparencia</p>
+          <p class="text-sm text-slate-700 mt-2">Descarga tu <strong>Aviso de Privacidad</strong>, <strong>Consentimiento Informado</strong>, <strong>Contrato</strong> y <strong>Telepsicología</strong> al solicitar una consulta.</p>
+          <a href="#contacto" class="mt-3 inline-block text-sky-700 font-semibold">Solicitar ahora →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTACTO -->
+  <section id="contacto" class="mx-auto max-w-6xl px-6 py-10">
+    <div class="rounded-3xl border bg-white shadow-sm p-6">
+      <h2 class="text-2xl md:text-3xl font-bold">Agendar consulta y generar documentos</h2>
+      <p class="mt-1 text-slate-700">Completa el formulario. Al enviarlo, se descargarán tus documentos legales personalizados en PDF. También se abrirá un correo para confirmar tu cita.</p>
+
+      <form id="contactForm" class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Honeypot -->
+        <input type="text" name="company" class="hidden" autocomplete="off" tabindex="-1" />
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Nombre completo*</label>
+          <input name="nombre" required class="mt-1 w-full rounded-2xl border px-4 py-2 focus:ring-2 focus:ring-sky-500" placeholder="Nombre y apellidos" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Correo electrónico*</label>
+          <input name="email" type="email" required class="mt-1 w-full rounded-2xl border px-4 py-2 focus:ring-2 focus:ring-sky-500" placeholder="tucorreo@ejemplo.com" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Teléfono</label>
+          <input name="telefono" class="mt-1 w-full rounded-2xl border px-4 py-2 focus:ring-2 focus:ring-sky-500" placeholder="55 0000 0000" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Fecha de nacimiento</label>
+          <input name="nacimiento" type="date" class="mt-1 w-full rounded-2xl border px-4 py-2 focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">CURP (opcional)</label>
+          <input name="curp" class="mt-1 w-full rounded-2xl border px-4 py-2 focus:ring-2 focus:ring-sky-500" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Domicilio (opcional)</label>
+          <input name="domicilio" class="mt-1 w-full rounded-2xl border px-4 py-2 focus:ring-2 focus:ring-sky-500" placeholder="Calle, número, colonia, alcaldía" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700">Modalidad*</label>
+          <select name="modalidad" required class="mt-1 w-full rounded-2xl border px-4 py-2 focus:ring-2 focus:ring-sky-500">
+            <option value="Presencial">Presencial</option>
+            <option value="En línea">En línea</option>
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium text-slate-700">Motivo de consulta</label>
+          <textarea name="motivo" rows="4" class="mt-1 w-full rounded-2xl border px-4 py-2 focus:ring-2 focus:ring-sky-500" placeholder="Escribe brevemente tu motivo de consulta"></textarea>
+        </div>
+
+        <div class="md:col-span-2 flex items-start gap-2">
+          <input id="acepto" type="checkbox" required class="mt-1" />
+          <label for="acepto" class="text-sm text-slate-700">He leído el apartado de ética y protección de datos y acepto el tratamiento de mis datos personales para la prestación del servicio.</label>
+        </div>
+
+        <div class="md:col-span-2 flex flex-wrap gap-3">
+          <button class="inline-flex items-center rounded-2xl bg-sky-600 px-5 py-3 text-white font-semibold shadow hover:bg-sky-700">Enviar y descargar documentos</button>
+          <p id="success" class="hidden text-sm text-emerald-700">✔️ Gracias. Se generaron tus documentos y se abrió un correo para confirmar la cita.</p>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- PIE -->
+  <footer class="mt-10 border-t">
+    <div class="mx-auto max-w-6xl px-6 py-10 grid md:grid-cols-3 gap-6 text-sm text-slate-700">
+      <div>
+        <p class="font-semibold">Contacto</p>
+        <div id="profContact2" class="mt-2 text-slate-700"></div>
+        <script>
+          (function(){
+            const cfg = loadConfig();
+            document.getElementById('profContact2').innerHTML = `
+              <div>${cfg.profesional.email}</div>
+              <div>${cfg.profesional.telefono}</div>
+              <div>${cfg.profesional.direccion}</div>`;
+          })();
+        </script>
+      </div>
+      <div>
+        <p class="font-semibold">Avisos</p>
+        <p class="mt-2">Este sitio y sus documentos son plantillas educativas y deben validarse jurídicamente antes de su uso definitivo.</p>
+      </div>
+      <div>
+        <p class="font-semibold">Legislación aplicable (MX)</p>
+        <ul class="list-disc pl-5 mt-2">
+          <li>LFPDPPP y su Reglamento.</li>
+          <li>NOM-004-SSA3-2012 (Expediente clínico).</li>
+          <li>Código de Ética del Psicólogo (CNEIP/CONAPSI).</li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <!-- DIALOGO DE CONFIGURACIÓN -->
+  <dialog id="configDialog" class="w-full max-w-2xl rounded-2xl p-0 shadow-2xl">
+    <form id="cfgForm" method="dialog" class="p-6 bg-white rounded-2xl">
+      <div class="flex items-start justify-between">
+        <h3 class="text-xl font-bold">Configurar datos del profesional</h3>
+        <button type="button" id="closeCfg" class="text-slate-500 hover:text-slate-700">✕</button>
+      </div>
+      <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-sm font-medium">Nombre</label>
+          <input name="nombre" class="mt-1 w-full rounded-xl border px-3 py-2" required />
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Cédula profesional</label>
+          <input name="cedula" class="mt-1 w-full rounded-xl border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium">RFC</label>
+          <input name="rfc" class="mt-1 w-full rounded-xl border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Correo</label>
+          <input name="email" type="email" class="mt-1 w-full rounded-xl border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Teléfono</label>
+          <input name="telefono" class="mt-1 w-full rounded-xl border px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Sitio web</label>
+          <input name="sitio" class="mt-1 w-full rounded-xl border px-3 py-2" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium">Dirección</label>
+          <input name="direccion" class="mt-1 w-full rounded-xl border px-3 py-2" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium">Horario</label>
+          <input name="horario" class="mt-1 w-full rounded-xl border px-3 py-2" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium">Honorarios</label>
+          <input name="honorarios" class="mt-1 w-full rounded-xl border px-3 py-2" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium">Política de cancelación</label>
+          <textarea name="cancelacion" rows="2" class="mt-1 w-full rounded-xl border px-3 py-2"></textarea>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium">Mensaje de emergencias</label>
+          <textarea name="emergencias" rows="2" class="mt-1 w-full rounded-xl border px-3 py-2"></textarea>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-sm font-medium">Política de telepsicología</label>
+          <textarea name="telepsico" rows="2" class="mt-1 w-full rounded-xl border px-3 py-2"></textarea>
+        </div>
+      </div>
+      <div class="mt-6 flex justify-end gap-3">
+        <button type="button" class="rounded-xl border px-4 py-2" onclick="document.getElementById('configDialog').close()">Cancelar</button>
+        <button class="rounded-xl bg-sky-600 text-white px-4 py-2">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
